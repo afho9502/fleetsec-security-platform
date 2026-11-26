@@ -50,7 +50,7 @@ resource "aws_subnet" "data" {
   }
 }
 
-# NACL restrictivo para la capa de datos (solo tráfico PostgreSQL desde subredes app)
+# NACL restrictivo para la capa de datos (solo trafico PostgreSQL desde subredes app)
 resource "aws_network_acl" "data_nacl" {
   vpc_id     = aws_vpc.main.id
   subnet_ids = aws_subnet.data[*].id
@@ -89,6 +89,8 @@ resource "aws_network_acl" "data_nacl" {
 
 # Security Groups (Sin 0.0.0.0/0 en puertos 22 ni 3389; solo 80/443 en ALB)
 resource "aws_security_group" "alb" {
+  # checkov:skip=CKV2_AWS_5:Security Group del modulo baseline exportado via outputs.tf para adjuntar al ALB
+  # checkov:skip=CKV_AWS_260:El ALB requiere puerto 80 publico unicamente para redireccion 301 hacia HTTPS 443
   name        = "${var.project_name}-alb-sg"
   description = "Permite trafico HTTP/HTTPS hacia el ALB"
   vpc_id      = aws_vpc.main.id
@@ -119,6 +121,7 @@ resource "aws_security_group" "alb" {
 }
 
 resource "aws_security_group" "app" {
+  # checkov:skip=CKV2_AWS_5:Security Group del modulo baseline exportado via outputs.tf para adjuntar a servicios ECS
   name        = "${var.project_name}-app-sg"
   description = "Solo trafico desde ALB hacia contenedores ECS"
   vpc_id      = aws_vpc.main.id
@@ -165,11 +168,13 @@ resource "aws_iam_role" "vpc_flow_logs_role" {
   name = "${var.project_name}-vpc-flow-logs-role"
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Action    = "sts:AssumeRole"
-      Effect    = "Allow"
-      Principal = { Service = "vpc-flow-logs.amazonaws.com" }
-    }]
+    Statement = [
+      {
+        Action    = "sts:AssumeRole"
+        Effect    = "Allow"
+        Principal = { Service = "vpc-flow-logs.amazonaws.com" }
+      }
+    ]
   })
 }
 
@@ -178,16 +183,18 @@ resource "aws_iam_role_policy" "vpc_flow_logs_policy" {
   role = aws_iam_role.vpc_flow_logs_role.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = [
-        "logs:CreateLogStream",
-        "logs:PutLogEvents",
-        "logs:DescribeLogGroups",
-        "logs:DescribeLogStreams"
-      ]
-      Resource = "${aws_cloudwatch_log_group.vpc_flow_logs.arn}:*"
-    }]
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+          "logs:DescribeLogGroups",
+          "logs:DescribeLogStreams"
+        ]
+        Resource = "${aws_cloudwatch_log_group.vpc_flow_logs.arn}:*"
+      }
+    ]
   })
 }
 
@@ -204,3 +211,4 @@ resource "aws_flow_log" "to_s3" {
   traffic_type         = "ALL"
   vpc_id               = aws_vpc.main.id
 }
+

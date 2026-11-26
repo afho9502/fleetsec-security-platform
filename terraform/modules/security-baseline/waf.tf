@@ -143,3 +143,16 @@ resource "aws_wafv2_web_acl" "fleetsec" {
     sampled_requests_enabled   = true
   }
 }
+
+resource "aws_cloudwatch_log_group" "waf_logs" {
+  for_each          = local.waf_scopes
+  name              = "aws-waf-logs-${var.project_name}-${var.environment}-${each.key}"
+  retention_in_days = 365
+  kms_key_id        = aws_kms_key.service_cmk["s3"].arn
+}
+
+resource "aws_wafv2_web_acl_logging_configuration" "fleetsec" {
+  for_each                = local.waf_scopes
+  log_destination_configs = [aws_cloudwatch_log_group.waf_logs[each.key].arn]
+  resource_arn            = aws_wafv2_web_acl.fleetsec[each.key].arn
+}

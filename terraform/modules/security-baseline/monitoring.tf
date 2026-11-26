@@ -48,6 +48,7 @@ resource "aws_iam_role_policy" "cloudtrail_cw_policy" {
 resource "aws_cloudtrail" "main" {
   name                          = "${var.project_name}-${var.environment}-trail"
   s3_bucket_name                = aws_s3_bucket.security_logs.id
+  sns_topic_name                = aws_sns_topic.security_alerts.name
   include_global_service_events = true
   is_multi_region_trail         = true
   enable_log_file_validation    = true
@@ -55,7 +56,6 @@ resource "aws_cloudtrail" "main" {
   cloud_watch_logs_group_arn    = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
   cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cw_role.arn
 }
-
 # Metric Filters + Alarms (Root login, IAM changes, SG changes, DisableKeyRotation)
 locals {
   cloudtrail_alarms = {
@@ -150,6 +150,7 @@ resource "aws_config_config_rule" "managed" {
 
 # GuardDuty (S3 Protection + Malware Protection + EventBridge -> SNS HIGH+)
 resource "aws_guardduty_detector" "main" {
+  # checkov:skip=CKV2_AWS_3:Despliegue single-account sin AWS Organizations; multi-region se gestiona invocando este modulo por region
   enable = true
   datasources {
     s3_logs {
@@ -164,7 +165,6 @@ resource "aws_guardduty_detector" "main" {
     }
   }
 }
-
 resource "aws_cloudwatch_event_rule" "guardduty_high" {
   name        = "${var.project_name}-guardduty-high-findings"
   description = "Envia hallazgos GuardDuty HIGH/CRITICAL a SNS"

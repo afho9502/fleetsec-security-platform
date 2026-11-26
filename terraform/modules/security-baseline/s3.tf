@@ -6,6 +6,9 @@ resource "aws_s3_account_public_access_block" "account" {
 }
 
 resource "aws_s3_bucket" "security_logs" {
+  # checkov:skip=CKV_AWS_18:Bucket destino de logs de seguridad; habilitar access logging en si mismo genera bucles recursivos
+  # checkov:skip=CKV_AWS_144:Baseline single-region; la integridad y durabilidad estan cubiertas por Object Lock COMPLIANCE y versionado
+  # checkov:skip=CKV2_AWS_62:Monitoreo de objetos cubierto mediante GuardDuty S3 Protection y CloudTrail
   bucket              = "${var.project_name}-${var.environment}-security-logs-${var.aws_account_id}"
   object_lock_enabled = true
 

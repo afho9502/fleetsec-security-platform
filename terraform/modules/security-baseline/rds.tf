@@ -45,4 +45,27 @@ resource "aws_db_instance" "main" {
   username                      = "fleetsec_admin"
   manage_master_user_password   = true
   master_user_secret_kms_key_id = aws_kms_key.service_cmk["rds"].arn
+
+monitoring_interval                   = 60
+  monitoring_role_arn                   = aws_iam_role.rds_enhanced_monitoring.arn
+  performance_insights_enabled          = true
+  performance_insights_kms_key_id       = aws_kms_key.service_cmk["rds"].arn
+  performance_insights_retention_period = 7
+}
+
+resource "aws_iam_role" "rds_enhanced_monitoring" {
+  name = "${var.project_name}-${var.environment}-rds-monitoring-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "monitoring.rds.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "rds_enhanced_monitoring" {
+  role       = aws_iam_role.rds_enhanced_monitoring.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonRDSEnhancedMonitoringRole"
 }
